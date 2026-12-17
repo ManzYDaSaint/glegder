@@ -9,6 +9,11 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  TouchableWithoutFeedback,
+  Keyboard,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -129,10 +134,10 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              await syncOfflineQueue().catch(() => {});
               await clearAllLocalData();
               await AsyncStorage.removeItem(HAS_ONBOARDED_KEY);
-              // Reload app to return to Onboarding / Auth
-              router.replace('/');
+              DeviceEventEmitter.emit('glegder:signout');
             } catch (err) {
               console.error('Failed to log out:', err);
             }
@@ -328,15 +333,20 @@ export default function ProfileScreen() {
       </ScrollView>
 
       {/* Edit Shop Modal */}
-      <Modal visible={isEditModalOpen} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Shop Details</Text>
-              <TouchableOpacity onPress={() => setIsEditModalOpen(false)}>
-                <Ionicons name="close" size={24} color={COLORS.textPrimary} />
-              </TouchableOpacity>
-            </View>
+      <Modal visible={isEditModalOpen} animationType="slide" transparent onRequestClose={() => setIsEditModalOpen(false)}>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <View style={styles.modalOverlay}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              style={styles.modalCard}
+            >
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Edit Shop Details</Text>
+                  <TouchableOpacity onPress={() => setIsEditModalOpen(false)}>
+                    <Ionicons name="close" size={24} color={COLORS.textPrimary} />
+                  </TouchableOpacity>
+                </View>
 
             <View style={styles.modalInputGroup}>
               <Text style={styles.modalLabel}>SHOP NAME</Text>
@@ -372,8 +382,10 @@ export default function ProfileScreen() {
                 <Text style={styles.saveModalBtnText}>Save Changes</Text>
               )}
             </TouchableOpacity>
+              </ScrollView>
+            </KeyboardAvoidingView>
           </View>
-        </View>
+        </TouchableWithoutFeedback>
       </Modal>
     </SafeAreaView>
   );

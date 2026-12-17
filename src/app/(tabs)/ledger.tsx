@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   FlatList,
   Alert,
+  Linking,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,11 +19,31 @@ import CollectDebtModal from '../../components/CollectDebtModal';
 import EditDebtModal from '../../components/EditDebtModal';
 import { CustomerDebtRecord } from '../../db';
 
+function getDaysLeftLabel(dueDateStr: string): string {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(`${dueDateStr}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return '';
+  const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) return 'Due today';
+  return diffDays === 1 ? '1 day left' : `${diffDays} days left`;
+}
+
 export default function LedgerScreen() {
   const { debtSummary, activeDebts, addLoan, collectDebt, removeCustomerDebt } = useAppDatabase();
   const [showAddLoanModal, setShowAddLoanModal] = useState(false);
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [selectedDebt, setSelectedDebt] = useState<CustomerDebtRecord | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredDebts = activeDebts.filter((debt) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      debt.customerName.toLowerCase().includes(q) ||
+      debt.customerPhone.toLowerCase().includes(q)
+    );
+  });
 
   const handleAddLoan = async (data: {
     customerName: string;
@@ -155,8 +177,35 @@ export default function LedgerScreen() {
       <View style={styles.listSection}>
         <Text style={styles.sectionTitle}>ACTIVE CUSTOMER DEBTS</Text>
 
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: COLORS.bgSecondary,
+          borderWidth: 1,
+          borderColor: COLORS.border,
+          borderRadius: 12,
+          paddingHorizontal: 12,
+          height: 40,
+          marginBottom: 10,
+          gap: 8,
+        }}>
+          <Ionicons name="search" size={16} color={COLORS.textMuted} />
+          <TextInput
+            style={{ flex: 1, color: COLORS.textPrimary, fontSize: 14 }}
+            placeholder="Search customer name or phone..."
+            placeholderTextColor={COLORS.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
         <FlatList
-          data={activeDebts}
+          data={filteredDebts}
           keyExtractor={(item) => item.customerId}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContainer}
@@ -173,7 +222,12 @@ export default function LedgerScreen() {
               <View style={styles.debtCardHeader}>
                 <View style={styles.customerInfo}>
                   <Text style={styles.customerName}>{item.customerName}</Text>
-                  <Text style={styles.customerPhone}>📞 {item.customerPhone}</Text>
+                  <TouchableOpacity
+                    onPress={() => item.customerPhone && Linking.openURL(`tel:${item.customerPhone}`)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.customerPhone}>📞 {item.customerPhone}</Text>
+                  </TouchableOpacity>
                 </View>
 
                 {item.isOverdue ? (
@@ -186,7 +240,9 @@ export default function LedgerScreen() {
                   </View>
                 ) : (
                   <View style={styles.badgePending}>
-                    <Text style={styles.badgePendingText}>Due {item.nextDueDate}</Text>
+                    <Text style={styles.badgePendingText}>
+                      Due {item.nextDueDate} • {getDaysLeftLabel(item.nextDueDate)}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -510,17 +566,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   badgePending: {
-    backgroundColor: COLORS.bgPrimary,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
   },
   badgePendingText: {
-    color: COLORS.textMuted,
+    color: COLORS.primary,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   debtCardFooter: {
     flexDirection: 'row',

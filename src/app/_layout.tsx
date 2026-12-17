@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, DeviceEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,21 +12,36 @@ import { useAutoUpdates } from '../hooks/useAutoUpdates';
 import { getShopProfile } from '../db';
 
 const HAS_ONBOARDED_KEY = '@glegder_has_onboarded_v1';
+const HAS_SEEN_SLIDES_KEY = '@glegder_has_seen_slides_v1';
 
 export default function RootLayout() {
   useAutoUpdates();
   const [showSplash, setShowSplash] = useState(true);
   const [hasOnboarded, setHasOnboarded] = useState<boolean | null>(null);
   const [authStep, setAuthStep] = useState<'SLIDES' | 'PHONE_AUTH'>('SLIDES');
+  const [isReturningUser, setIsReturningUser] = useState(false);
 
   useEffect(() => {
     checkOnboardingStatus();
+    const sub = DeviceEventEmitter.addListener('glegder:signout', () => {
+      setIsReturningUser(true);
+      setAuthStep('PHONE_AUTH');
+      setHasOnboarded(false);
+    });
+    return () => sub.remove();
   }, []);
 
   const checkOnboardingStatus = async () => {
     try {
-      const value = await AsyncStorage.getItem(HAS_ONBOARDED_KEY);
-      const profile = await getShopProfile();
+      const [value, seenSlides, profile] = await Promise.all([
+        AsyncStorage.getItem(HAS_ONBOARDED_KEY),
+        AsyncStorage.getItem(HAS_SEEN_SLIDES_KEY),
+        getShopProfile(),
+      ]);
+      if (seenSlides === 'true') {
+        setIsReturningUser(true);
+        setAuthStep('PHONE_AUTH');
+      }
       // Only considered fully onboarded if flag is true AND shop profile exists
       setHasOnboarded(value === 'true' && profile !== null);
     } catch {
@@ -68,7 +83,12 @@ export default function RootLayout() {
       return (
         <>
           <StatusBar style="light" />
-          <OnboardingScreen onComplete={() => setAuthStep('PHONE_AUTH')} />
+          <OnboardingScreen
+            onComplete={async () => {
+              await AsyncStorage.setItem(HAS_SEEN_SLIDES_KEY, 'true').catch(() => {});
+              setAuthStep('PHONE_AUTH');
+            }}
+          />
         </>
       );
     }
@@ -79,6 +99,7 @@ export default function RootLayout() {
         <PhoneAuthScreen
           onSuccess={handleFinishAuth}
           onBack={() => setAuthStep('SLIDES')}
+          isReturningUser={isReturningUser}
         />
       </>
     );

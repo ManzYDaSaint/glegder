@@ -13,6 +13,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/theme';
 
 interface AddLoanModalProps {
@@ -81,8 +82,8 @@ export default function AddLoanModal({ visible, onClose, onSubmit }: AddLoanModa
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.overlay}>
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[styles.modalContent, { paddingBottom: Math.max(useSafeAreaInsets().bottom, 20) }]}
           >
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Header */}

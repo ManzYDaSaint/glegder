@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { COLORS } from '../../constants/theme';
 import { useAppDatabase } from '../../context/DatabaseContext';
 import { formatMWK, formatShortDate } from '../../utils/format';
@@ -166,7 +167,12 @@ export default function DailyCashScreen() {
 
       {/* Recent Transactions Feed */}
       <View style={styles.activitySection}>
-        <Text style={styles.sectionTitle}>RECENT ACTIVITY</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>RECENT ACTIVITY</Text>
+          <TouchableOpacity onPress={() => router.push('/transactions')} activeOpacity={0.7}>
+            <Text style={{ color: COLORS.primary, fontSize: 13, fontWeight: '700' }}>View All</Text>
+          </TouchableOpacity>
+        </View>
 
         <FlatList
           data={recentTransactions}

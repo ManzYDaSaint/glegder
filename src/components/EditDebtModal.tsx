@@ -13,6 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../constants/theme';
 import { CustomerDebtRecord } from '../db';
 import { formatMWK } from '../utils/format';
@@ -55,8 +56,8 @@ export default function EditDebtModal({
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.overlay}>
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[styles.modalContent, { paddingBottom: Math.max(useSafeAreaInsets().bottom, 20) }]}
           >
             {/* Header */}
             <View style={styles.header}>

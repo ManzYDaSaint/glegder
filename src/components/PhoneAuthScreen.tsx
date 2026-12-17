@@ -26,9 +26,10 @@ import { ShopProfile } from '../types';
 interface PhoneAuthScreenProps {
   onSuccess: (profile: ShopProfile) => void;
   onBack?: () => void;
+  isReturningUser?: boolean;
 }
 
-export default function PhoneAuthScreen({ onSuccess, onBack }: PhoneAuthScreenProps) {
+export default function PhoneAuthScreen({ onSuccess, onBack, isReturningUser = false }: PhoneAuthScreenProps) {
   // Step: 'ENTER_PHONE' | 'VERIFY_OTP'
   const [step, setStep] = useState<'ENTER_PHONE' | 'VERIFY_OTP'>('ENTER_PHONE');
 
@@ -71,7 +72,7 @@ export default function PhoneAuthScreen({ onSuccess, onBack }: PhoneAuthScreenPr
     setInfoMsg(null);
 
     const trimmedName = shopName.trim();
-    if (!trimmedName) {
+    if (!isReturningUser && !trimmedName) {
       setErrorMsg('Please enter your Shop or Business Name');
       return;
     }
@@ -125,7 +126,7 @@ export default function PhoneAuthScreen({ onSuccess, onBack }: PhoneAuthScreenPr
     setLoading(true);
     try {
       const normalized = normalizeMalawiPhone(rawPhone);
-      const profile = await registerOrFetchShopCloud(normalized, shopName.trim());
+      const profile = await registerOrFetchShopCloud(normalized, shopName.trim() || 'My Shop');
       setLoading(false);
       onSuccess(profile);
     } catch (e: any) {
@@ -177,26 +178,32 @@ export default function PhoneAuthScreen({ onSuccess, onBack }: PhoneAuthScreenPr
                 />
                 <Text style={styles.cardBrandTitle}>Glegder</Text>
               </View>
-              <Text style={styles.heading}>Connect Your Shop</Text>
+              <Text style={styles.heading}>
+                {isReturningUser ? 'Sign In to Your Shop' : 'Connect Your Shop'}
+              </Text>
               <Text style={styles.subtitle}>
-                Register your business phone to link your offline books with secure cloud backup.
+                {isReturningUser
+                  ? 'Enter your registered phone number to restore your shop session.'
+                  : 'Register your business phone to link your offline books with secure cloud backup.'}
               </Text>
 
-              {/* Shop Name Field */}
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>SHOP / GROCERY NAME</Text>
-                <View style={styles.inputWrapper}>
-                  <Ionicons name="business-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Chikondi Grocery & Cold Drinks"
-                    placeholderTextColor={COLORS.textMuted}
-                    value={shopName}
-                    onChangeText={setShopName}
-                    autoCapitalize="words"
-                  />
+              {/* Shop Name Field (new registrations only) */}
+              {!isReturningUser && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>SHOP / GROCERY NAME</Text>
+                  <View style={styles.inputWrapper}>
+                    <Ionicons name="business-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder="e.g. Chikondi Grocery & Cold Drinks"
+                      placeholderTextColor={COLORS.textMuted}
+                      value={shopName}
+                      onChangeText={setShopName}
+                      autoCapitalize="words"
+                    />
+                  </View>
                 </View>
-              </View>
+              )}
 
               {/* Phone Number Field */}
               <View style={styles.inputGroup}>
