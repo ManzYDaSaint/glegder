@@ -135,6 +135,20 @@ export default function ProfileScreen() {
           onPress: async () => {
             try {
               await syncOfflineQueue().catch(() => {});
+              const remaining = await getUnsyncedRecords();
+              const remainingCount =
+                remaining.transactions.length +
+                remaining.customers.length +
+                remaining.loans.length;
+
+              if (remainingCount > 0) {
+                Alert.alert(
+                  'Internet Connection Required',
+                  `You have ${remainingCount} unsynced record${remainingCount === 1 ? '' : 's'}. Please connect to the internet and sync your data before signing out so nothing is lost.`
+                );
+                return;
+              }
+
               await clearAllLocalData();
               await AsyncStorage.removeItem(HAS_ONBOARDED_KEY);
               DeviceEventEmitter.emit('glegder:signout');

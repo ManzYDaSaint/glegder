@@ -61,6 +61,81 @@ export async function syncShopToSupabase(shop: ShopProfile): Promise<boolean> {
   );
 }
 
+async function fetchTableFromSupabase(table: string, shopId: string): Promise<any[]> {
+  try {
+    const url = `${ENV.supabaseUrl.replace(/\/$/, '')}/rest/v1/${table}?shop_id=eq.${encodeURIComponent(shopId)}&select=*`;
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: ENV.supabaseAnonKey,
+        Authorization: `Bearer ${ENV.supabaseAnonKey}`,
+      },
+    });
+    if (!response.ok) return [];
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch (error) {
+    console.warn(`Failed to fetch ${table} from Supabase:`, error);
+    return [];
+  }
+}
+
+/**
+ * Pulls all customers, transactions, and loans for a shop from Supabase
+ * into the local SQLite database, marking them as synced.
+ */
+export async function pullShopDataFromCloud(shopId: string): Promise<void> {
+  if (!ENV.supabaseUrl || !ENV.supabaseAnonKey) return;
+
+  const [customers, transactions, loans] = await Promise.all([
+    fetchTableFromSupabase('customers', shopId),
+    fetchTableFromSupabase('transactions', shopId),
+    fetchTableFromSupabase('loans', shopId),
+  ]);
+
+  if (customers.length === 0 && transactions.length === 0 && loans.length === 0) {
+    return;
+  }
+
+  const db = await getDatabase();
+  await db.withTransactionAsync(async () => {
+    for (const c of customers) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO customers (id, shop_id, name, phone, created_at, synced)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [c.id, c.shop_id || shopId, c.name, c.phone || '', c.created_at || new Date().toISOString()]
+      );
+    }
+
+    for (const t of transactions) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO transactions (id, shop_id, type, amount, category, note, created_at, synced)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+        [t.id, t.shop_id || shopId, t.type, t.amount, t.category, t.note || null, t.created_at || new Date().toISOString()]
+      );
+    }
+
+    for (const l of loans) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO loans (id, shop_id, customer_id, type, amount, due_date, status, note, created_at, synced)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [
+          l.id,
+          l.shop_id || shopId,
+          l.customer_id,
+          l.type,
+          l.amount,
+          l.due_date,
+          l.status,
+          l.note || null,
+          l.created_at || new Date().toISOString(),
+        ]
+      );
+    }
+  });
+}
+
 /**
  * Restores or registers a shop in Supabase by phone number.
  * If shop exists in cloud, pulls cloud profile; otherwise registers new.
@@ -103,6 +178,7 @@ export async function registerOrFetchShopCloud(phone: string, defaultName: strin
           created_at: found.created_at || new Date().toISOString(),
         };
         await saveShopProfile(profile);
+        await pullShopDataFromCloud(profile.id);
         return profile;
       }
     }
